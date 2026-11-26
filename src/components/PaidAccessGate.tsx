@@ -39,7 +39,7 @@ export function PaidAccessGate({ children, requirePaid = true }: { children: Rea
   
   // Check cache first for instant render
   const cachedAllowed = userId ? getCachedAccess(userId) : null;
-  const [initialCheckDone, setInitialCheckDone] = useState(!cachedAllowed);
+  const [initialCheckDone, setInitialCheckDone] = useState(!!cachedAllowed);
   
   useEffect(() => {
     let disposed = false;
