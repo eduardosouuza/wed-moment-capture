@@ -5,6 +5,7 @@ import CameraWithLayout from './CameraWithLayout';
 import Gallery from './Gallery';
 import { EventCountdown } from './EventCountdown';
 import type { Event } from '@/types/database';
+import { formatEventDate } from '@/lib/utils';
 
 function isEventInFuture(dateStr: string | null): boolean {
   if (!dateStr) return false;
@@ -49,7 +50,7 @@ const PhotoboothMain: React.FC<PhotoboothMainProps> = ({ event }) => {
   const name2 = event.couple_name_2 || '';
   
   const eventDate = event.event_date
-    ? new Date(event.event_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+    ? formatEventDate(event.event_date)
     : new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 
   const handleMediaCapture = (mediaData: { type: 'photo' | 'video'; data: string; timestamp: number }) => {

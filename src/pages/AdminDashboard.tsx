@@ -14,6 +14,7 @@ import { UsersTable } from '@/components/admin/UsersTable';
 import { EventsTable } from '@/components/admin/EventsTable';
 import { PaymentsTable } from '@/components/admin/PaymentsTable';
 import { UserDetailModal } from '@/components/admin/UserDetailModal';
+import { formatEventDate } from '@/lib/utils';
 
 const PLAN_PRICES: Record<string, number> = {
     basico: 29.90,
@@ -225,7 +226,7 @@ export default function AdminDashboard() {
     };
 
     const formatDate = (dateString: string) =>
-        new Date(dateString).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+        formatEventDate(dateString, { day: '2-digit', month: 'short', year: 'numeric' });
 
     const TABS = [
         { id: 'users' as ActiveTab, label: 'Usuários', count: filteredUsers.length, icon: Users },

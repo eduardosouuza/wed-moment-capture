@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { X, Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { Event } from '@/types/database';
+import { formatEventDate } from '@/lib/utils';
 
 interface QRCodeFrameModalProps {
   event: Event;
@@ -107,7 +108,7 @@ export function QRCodeFrameModal({ event, onClose }: QRCodeFrameModalProps) {
   }
 
   const eventDate = event.event_date
-    ? new Date(event.event_date).toLocaleDateString('pt-BR', {
+    ? formatEventDate(event.event_date, {
         day: '2-digit',
         month: 'long',
         year: 'numeric',

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cn } from './utils';
+import { cn, parseEventDate, formatEventDate } from './utils';
 
 describe('cn', () => {
   it('combina nomes de classe', () => {
@@ -36,5 +36,36 @@ describe('cn', () => {
 
   it('combina variantes de margem corretamente', () => {
     expect(cn('mt-2', 'mt-4')).toBe('mt-4');
+  });
+});
+
+describe('parseEventDate', () => {
+  it('interpreta yyyy-mm-dd como meia-noite local sem deslocamento de fuso', () => {
+    const date = parseEventDate('2026-12-12');
+    expect(date.getFullYear()).toBe(2026);
+    expect(date.getMonth()).toBe(11);
+    expect(date.getDate()).toBe(12);
+  });
+
+  it('mantém strings com horário completas', () => {
+    const date = parseEventDate('2026-12-12T10:00:00Z');
+    expect(Number.isNaN(date.getTime())).toBe(false);
+  });
+});
+
+describe('formatEventDate', () => {
+  it('formata a data no dia correto (sem cair para o dia anterior)', () => {
+    expect(formatEventDate('2026-12-12')).toBe('12 de dezembro de 2026');
+  });
+
+  it('respeita opções de formatação', () => {
+    expect(formatEventDate('2026-12-12', { day: '2-digit', month: 'short', year: 'numeric' }))
+      .toBe('12 de dez. de 2026');
+  });
+
+  it('retorna string vazia para datas ausentes ou inválidas', () => {
+    expect(formatEventDate(null)).toBe('');
+    expect(formatEventDate(undefined)).toBe('');
+    expect(formatEventDate('data-invalida')).toBe('');
   });
 });

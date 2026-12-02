@@ -17,6 +17,7 @@ import {
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import type { Event } from '@/types/database';
+import { formatEventDate } from '@/lib/utils';
 
 const PLAN_LIMITS: Record<string, { events: number; photos: number; label: string }> = {
     free: { events: 0, photos: 0, label: 'Sem plano ativo' },
@@ -190,7 +191,7 @@ export default function Dashboard() {
     };
 
     const formatDate = (dateString: string) =>
-        new Date(dateString).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+        formatEventDate(dateString, { day: '2-digit', month: 'short', year: 'numeric' });
 
     if (loading) {
         return (
