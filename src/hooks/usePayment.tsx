@@ -1,5 +1,9 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { caktoCheckoutPath } from '@/lib/checkout';
+import { trackProductEvent } from '@/lib/productAnalytics';
 import { supabase } from '@/lib/supabase';
+import { isPurchaseCreationEnabled, purchaseUnavailableMessage } from '@/lib/purchaseAvailability';
 
 interface CreatePaymentParams {
     eventId: string;
@@ -13,32 +17,40 @@ interface CreatePaymentResponse {
 }
 
 export function usePayment() {
+    const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const createPayment = async ({ eventId, planType }: CreatePaymentParams) => {
+        if (!isPurchaseCreationEnabled()) {
+            setError(purchaseUnavailableMessage);
+            return { data: null as CreatePaymentResponse | null, error: purchaseUnavailableMessage };
+        }
         setLoading(true);
         setError(null);
 
         try {
-            const { data, error: functionError } = await supabase.functions.invoke('create-stripe-checkout', {
+            trackProductEvent('checkout_started', { plan_type: planType, provider: 'cakto', account_type: 'existing' });
+            const { data, error: functionError } = await supabase.functions.invoke('create-cakto-checkout', {
                 body: { eventId, planType }
             });
 
             if (functionError) throw functionError;
 
             const response = data as CreatePaymentResponse;
+            trackProductEvent('checkout_created', { plan_type: planType, provider: 'cakto', account_type: 'existing' });
 
             if (response.checkoutUrl) {
-                window.location.href = response.checkoutUrl;
+                navigate(caktoCheckoutPath(response));
             }
 
-            return { data: response, error: null };
-        } catch (err: any) {
-            const errorMessage = err.message || 'Erro ao processar pagamento';
+            return { data: response, error: null as string | null };
+        } catch (err: unknown) {
+            trackProductEvent('checkout_failed', { plan_type: planType, provider: 'cakto', account_type: 'existing' });
+            const errorMessage = err instanceof Error ? err.message : 'Erro ao processar pagamento';
             setError(errorMessage);
             console.error('Payment error:', err);
-            return { data: null, error: errorMessage };
+            return { data: null as CreatePaymentResponse | null, error: errorMessage };
         } finally {
             setLoading(false);
         }
@@ -53,9 +65,9 @@ export function usePayment() {
                 .single();
 
             if (error) throw error;
-            return { data, error: null };
-        } catch (err: any) {
-            return { data: null, error: err.message };
+            return { data, error: null as string | null };
+        } catch (err: unknown) {
+            return { data: null as unknown, error: err instanceof Error ? err.message : 'Erro ao consultar pagamento' };
         }
     };
 

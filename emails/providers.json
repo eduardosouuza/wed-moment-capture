@@ -1,0 +1,12 @@
+{
+  "supabase": {
+    "project": "woklapbykswwibwuqcxz",
+    "verifiedTemplates": ["confirmation", "recovery", "magic_link", "email_change", "invite"],
+    "smtpEnabled": false
+  },
+  "resend": {
+    "welcome": { "id": "2ab1a2ba-2d33-480d-8fc1-87c481fe5af5", "alias": "lume-welcome", "status": "published" },
+    "purchase": { "id": "3c43b470-9d6a-4ef7-ae7a-0645dd9ef03c", "alias": "lume-purchase", "status": "published" }
+  },
+  "automaticStandaloneSendsEnabled": false
+}

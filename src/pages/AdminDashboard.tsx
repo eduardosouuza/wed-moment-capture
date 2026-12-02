@@ -202,7 +202,7 @@ export default function AdminDashboard() {
             const { error } = await supabase.from('events').delete().eq('id', eventId);
             if (error) throw error;
             setEvents(prev => prev.filter(e => e.id !== eventId));
-            toast({ title: 'Evento excluído', description: `"${eventName}" foi excluído com sucesso.` });
+            toast({ title: 'Evento removido.', description: 'A limpeza dos arquivos pode ficar pendente até o processamento do servidor.' });
         } catch {
             toast({ title: 'Erro ao excluir', variant: 'destructive' });
         } finally {
@@ -213,7 +213,7 @@ export default function AdminDashboard() {
     const handleToggleEventStatus = async (eventId: string, currentStatus: boolean) => {
         setActionLoading(eventId);
         try {
-            const { error } = await (supabase.from('events') as any).update({ is_active: !currentStatus }).eq('id', eventId);
+            const { error } = await supabase.from('events').update({ is_active: !currentStatus }).eq('id', eventId);
             if (error) throw error;
             setEvents(prev => prev.map(e => e.id === eventId ? { ...e, is_active: !currentStatus } : e));
             toast({ title: currentStatus ? 'Evento desativado' : 'Evento ativado' });

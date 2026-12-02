@@ -1,3 +1,5 @@
+import { themes, type ThemeColor } from '@/lib/themes';
+import type { Event } from '@/types/database';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -135,7 +137,7 @@ export default function EditEvent() {
                 if (error) throw error;
                 if (!data) throw new Error('Evento não encontrado');
 
-                const evt = data as Record<string, any>;
+                const evt = data as Event;
 
                 form.reset({
                     name: evt.name,
@@ -209,9 +211,16 @@ export default function EditEvent() {
 
         // Remove event_password — campo de formulário, não existe no banco
         const { event_password: _pw, ...restValues } = values;
-        const v = restValues as any;
+        const v = restValues;
+        const themeColor = (Object.keys(themes) as ThemeColor[]).find(color => color === restValues.theme_color);
+        if (!themeColor) {
+            setError('Selecione uma cor de tema v?lida.');
+            setLoading(false);
+            return;
+        }
         const payload = {
             ...restValues,
+            theme_color: themeColor,
             name: restValues.name.trim(),
             slug: restValues.slug.trim(),
             event_date: restValues.event_date || null,
@@ -230,7 +239,7 @@ export default function EditEvent() {
             party_reason: v.party_reason?.trim() || null,
         };
 
-        const { error: updateError } = await updateEvent(id, payload as any);
+        const { error: updateError } = await updateEvent(id, payload);
 
         if (updateError) { 
             setError(updateError); 

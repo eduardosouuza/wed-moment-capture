@@ -1,3 +1,4 @@
+import { uploadEventMedia } from '@/lib/eventAccess';
 import { supabase } from '@/lib/supabase';
 
 // ============================================
@@ -149,61 +150,8 @@ const uploadPhotoToSupabase = async (
         const byteArray = new Uint8Array(byteNumbers);
         const blob = new Blob([byteArray], { type: 'image/jpeg' });
 
-        // Gerar nome único para o arquivo
-        const timestamp = Date.now();
-        const randomStr = Math.random().toString(36).substring(7);
-        const fileName = `${timestamp}-${randomStr}.jpg`;
-        const filePath = `${eventId}/${fileName}`;
-
-        // Upload para o Storage
-        const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('media-bucket')
-            .upload(filePath, blob, {
-                contentType: 'image/jpeg',
-                cacheControl: '3600'
-            });
-
-        if (uploadError) {
-            console.error('Erro no upload:', uploadError);
-            throw uploadError;
-        }
-
-        console.log('Upload bem-sucedido:', uploadData);
-
-        // Obter URL pública
-        const { data: { publicUrl } } = supabase.storage
-            .from('media-bucket')
-            .getPublicUrl(filePath);
-
-        // Salvar metadata na tabela media
-        const { data: mediaData, error: dbError } = await supabase
-            .from('media')
-            .insert([
-                {
-                    event_id: eventId,
-                    file_path: filePath,
-                    media_type: 'photo',
-                    file_size: blob.size,
-                    is_approved: !moderationEnabled,
-                    moderation_status: moderationEnabled ? 'pending' : 'approved'
-                }
-            ])
-            .select()
-            .single();
-
-        if (dbError) {
-            console.error('Erro ao salvar no banco:', dbError);
-            // Tentar deletar o arquivo do storage se falhar o insert
-            await supabase.storage.from('media-bucket').remove([filePath]);
-            throw dbError;
-        }
-
-        console.log('Mídia salva no banco:', mediaData);
-
-        return {
-            publicUrl,
-            mediaId: mediaData.id
-        };
+        const { mediaId } = await uploadEventMedia(eventId, blob);
+        return { publicUrl: URL.createObjectURL(blob), mediaId };
 
     } catch (error) {
         console.error('Erro no processo de upload:', error);

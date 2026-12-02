@@ -7,7 +7,7 @@ describe('cn', () => {
   });
 
   it('descarta classes condicionais falsas', () => {
-    expect(cn('foo', false && 'bar', 'baz')).toBe('foo baz');
+    expect(cn('foo', { bar: false }, 'baz')).toBe('foo baz');
   });
 
   it('resolve conflitos de classes Tailwind (última vence)', () => {

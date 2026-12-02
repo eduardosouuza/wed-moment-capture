@@ -6,6 +6,7 @@ import Lenis from '@studio-freight/lenis';
  */
 export function useSmoothScroll() {
     useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         // Criar instância Lenis
         const lenis = new Lenis({
             duration: 1.2,
@@ -19,15 +20,17 @@ export function useSmoothScroll() {
         });
 
         // Função de animação
+        let frame: number;
         function raf(time: number) {
             lenis.raf(time);
-            requestAnimationFrame(raf);
+            frame = requestAnimationFrame(raf);
         }
 
-        requestAnimationFrame(raf);
+        frame = requestAnimationFrame(raf);
 
         // Cleanup
         return () => {
+            cancelAnimationFrame(frame);
             lenis.destroy();
         };
     }, []);

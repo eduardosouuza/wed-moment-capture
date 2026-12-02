@@ -43,7 +43,7 @@ serve(async (req) => {
     }
 
     // Rate limit: 10 checkout requests per minute per IP
-    const { allowed, headers: rlHeaders } = rateLimit(getClientIp(req), 10, 60_000);
+    const { allowed, headers: rlHeaders } = await rateLimit('create-stripe-checkout:' + getClientIp(req), 10, 60_000);
     if (!allowed) {
         return new Response(
             JSON.stringify({ error: 'Too many requests. Try again later.' }),
@@ -54,7 +54,8 @@ serve(async (req) => {
     try {
         const { eventId, planType } = await req.json();
 
-        const isTestMode = origin && origin.startsWith('http://localhost:');
+        // Billing mode is deployment configuration, never request input.
+        const isTestMode = Deno.env.get('STRIPE_MODE') === 'test';
         const secretKey = isTestMode 
             ? Deno.env.get('STRIPE_SECRET_KEY_TEST') 
             : Deno.env.get('STRIPE_SECRET_KEY');
@@ -80,7 +81,7 @@ serve(async (req) => {
             throw new Error('Unauthorized: missing token');
         }
         const token = authHeader.replace('Bearer ', '');
-        const supabaseAnonKey = Deno.env.get('ANON_KEY') || '';
+        const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('ANON_KEY') || '';
         if (token === supabaseAnonKey) {
             throw new Error('Unauthorized: anon key not accepted');
         }
@@ -91,28 +92,19 @@ serve(async (req) => {
         }
         const authenticatedUserId = authUser.id;
 
-        // Get event
-        const { data: event, error: eventError } = await supabase
-            .from('events')
-            .select('id, name, user_id')
-            .eq('id', eventId)
-            .single();
-
-        if (eventError || !event) {
-            throw new Error('Event not found');
-        }
-
-        // SECURITY: Validate that the authenticated user owns this event
-        if (event.user_id !== authenticatedUserId) {
-            throw new Error('Unauthorized: you do not own this event');
+        if (eventId) {
+            const { data: event, error } = await supabase.from('events').select('id,user_id').eq('id', eventId).single();
+            if (error || !event || event.user_id !== authenticatedUserId) throw new Error('Unauthorized: you do not own this event');
         }
 
         // Check if subscription already exists for this event
         const { data: existingSubscription } = await supabase
             .from('subscriptions')
             .select('*')
-            .eq('event_id', eventId)
+            .eq('event_id', eventId || '00000000-0000-0000-0000-000000000000')
             .single();
+
+        if (existingSubscription?.status === 'active') throw new Error('Este evento j? possui pagamento ativo.');
 
         // If subscription already exists and has a checkout session, return existing URL
         if (existingSubscription && existingSubscription.metadata?.checkout_session_id) {
@@ -157,21 +149,21 @@ serve(async (req) => {
         const prodProductId = PRODUCT_IDS[planType];
         const productId = isTestMode ? testProductId : prodProductId;
 
-        const priceData: Record<string, unknown> = {
+        const priceData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData = {
             currency: 'brl',
             unit_amount: plan.amount,
             product_data: { name: plan.name },
         };
         if (productId) {
             priceData.product = productId;
-            delete (priceData as any).product_data;
+            delete priceData.product_data;
         }
 
         // Create Checkout Session
         const session = await stripe.checkout.sessions.create({
             line_items: [
                 {
-                    price_data: priceData as any,
+                    price_data: priceData,
                     quantity: 1,
                 },
             ],
@@ -179,16 +171,19 @@ serve(async (req) => {
             success_url: `${isTestMode ? 'http://localhost:8080' : (Deno.env.get('FRONTEND_URL') || 'https://wed-moment-capture.vercel.app')}/dashboard?payment=success&session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${isTestMode ? 'http://localhost:8080' : (Deno.env.get('FRONTEND_URL') || 'https://wed-moment-capture.vercel.app')}/plans`,
             metadata: {
-                event_id: eventId,
+                ...(eventId ? { event_id: eventId } : {}),
                 plan_type: planType,
                 user_id: authenticatedUserId,
             },
         });
 
+        // Account purchases are recorded atomically after Stripe confirms payment.
+        if (!eventId) return Response.json({ checkoutUrl: session.url, sessionId: session.id }, { headers });
+
         // Create or update subscription record
         const subscriptionData = {
-            event_id: eventId,
-            user_id: event.user_id,
+            ...(eventId ? { event_id: eventId } : {}),
+            user_id: authenticatedUserId,
             plan_type: planType,
             status: 'pending',
             payment_gateway: 'stripe',
@@ -241,7 +236,8 @@ serve(async (req) => {
                 status: 200,
             }
         );
-    } catch (error: any) {
+    } catch (caught: unknown) {
+        const error = caught instanceof Error ? caught : new Error("Unexpected error");
         console.error('Error in create-stripe-checkout:', error);
         return new Response(
             JSON.stringify({ error: safeError(error.message) }),

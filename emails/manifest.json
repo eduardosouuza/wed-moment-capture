@@ -1,0 +1,44 @@
+[
+  {
+    "type": "welcome",
+    "name": "Boas-vindas",
+    "subject": "Seu próximo evento começa aqui ✨",
+    "provider": "resend-template"
+  },
+  {
+    "type": "confirmation",
+    "name": "Confirmar cadastro",
+    "subject": "Bem-vindo ao Lume — confirme seu email",
+    "provider": "supabase-auth"
+  },
+  {
+    "type": "recovery",
+    "name": "Redefinir senha",
+    "subject": "Vamos renovar sua senha do Lume",
+    "provider": "supabase-auth"
+  },
+  {
+    "type": "magic_link",
+    "name": "Link de acesso e recuperação de compra",
+    "subject": "Seu link de acesso ao Lume chegou",
+    "provider": "supabase-auth"
+  },
+  {
+    "type": "email_change",
+    "name": "Confirmar novo email",
+    "subject": "Confirme a alteração do seu email no Lume",
+    "provider": "supabase-auth"
+  },
+  {
+    "type": "invite",
+    "name": "Convite para criar conta",
+    "subject": "Tem um convite para você no Lume ✨",
+    "provider": "supabase-auth"
+  },
+  {
+    "type": "purchase",
+    "name": "Pagamento aprovado",
+    "subject": "Pagamento aprovado! Seu próximo evento está mais perto",
+    "provider": "resend-template"
+  }
+]

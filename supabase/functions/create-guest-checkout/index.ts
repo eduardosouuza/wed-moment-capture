@@ -10,8 +10,8 @@ function corsHeaders(origin: string | null) {
     let allowed = ALLOWED_ORIGIN;
     if (origin) {
         if (origin.startsWith('http://localhost:') || 
-            origin.includes('lume-cabine-de-fotos-virtual.vercel.app') || 
-            origin.includes('wed-moment-capture.vercel.app') ||
+            origin === 'https://lume-cabine-de-fotos-virtual.vercel.app' ||
+            origin === 'https://wed-moment-capture.vercel.app' ||
             origin === ALLOWED_ORIGIN) {
             allowed = origin;
         }
@@ -39,7 +39,7 @@ serve(async (req) => {
     }
 
     // Rate limit: 10 guest checkout requests per minute per IP
-    const { allowed, headers: rlHeaders } = rateLimit(getClientIp(req), 10, 60_000);
+    const { allowed, headers: rlHeaders } = await rateLimit('create-guest-checkout:' + getClientIp(req), 10, 60_000);
     if (!allowed) {
         return new Response(
             JSON.stringify({ error: 'Too many requests. Try again later.' }),
@@ -54,7 +54,8 @@ serve(async (req) => {
             throw new Error('Missing planType or email');
         }
 
-        const isTestMode = origin && origin.startsWith('http://localhost:');
+        // Billing mode is deployment configuration, never request input.
+        const isTestMode = Deno.env.get('STRIPE_MODE') === 'test';
         const secretKey = isTestMode
             ? Deno.env.get('STRIPE_SECRET_KEY_TEST')
             : Deno.env.get('STRIPE_SECRET_KEY');
@@ -94,7 +95,7 @@ serve(async (req) => {
         };
 
         // Determine base URL dynamically for redirects
-        const baseUrl = isTestMode ? 'http://localhost:8080' : (origin || FRONTEND_URL);
+        const baseUrl = FRONTEND_URL;
 
         // Create Checkout Session for GUEST (no user_id yet)
         const session = await stripe.checkout.sessions.create({
@@ -124,7 +125,8 @@ serve(async (req) => {
                 status: 200,
             }
         );
-    } catch (error: any) {
+    } catch (caught: unknown) {
+        const error = caught instanceof Error ? caught : new Error("Unexpected error");
         console.error('Error in create-guest-checkout:', error);
         return new Response(
             JSON.stringify({ error: safeError(error.message) }),

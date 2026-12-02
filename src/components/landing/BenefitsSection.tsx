@@ -1,19 +1,9 @@
-import gsap from 'gsap';
+import { ThemeLayoutPreview } from './ThemeLayoutPreview';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
-import { Smartphone, QrCode, Download, Palette, Zap, Users } from 'lucide-react';
-import { useThemeAccent } from '@/hooks/useThemeAccent';
+import { Smartphone, QrCode, Download, Zap, Users } from 'lucide-react';
 
 export function BenefitsSection() {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
-  const { active, themes, setTheme } = useThemeAccent();
-
-  const handleSwatch = (theme: typeof themes[0], e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    setTheme(theme, x, y);
-  };
-
   const anim = () =>
     `transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`;
 
@@ -130,72 +120,18 @@ export function BenefitsSection() {
             </div>
           </div>
 
+          <div className="lg:col-span-12 grid items-stretch gap-5 lg:grid-cols-2">
           {/* Card C — Layouts exclusivos */}
           <div
-            className={`lg:col-span-4 bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
+            className={`lg:row-span-2 bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
             style={{ transitionDelay: '200ms' }}
           >
-            <div className="p-8 flex flex-col h-full bg-gradient-to-t from-transparent to-rose-50/20">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-50 to-rose-100 border border-rose-200 shadow-[0_4px_12px_rgba(232,90,112,0.15)] flex items-center justify-center mb-6">
-                <Palette className="w-6 h-6 text-[#E85A70]" />
-              </div>
-              <h3 className="font-display text-xl font-extrabold text-[#1c1c1e] mb-2">
-                Layouts com sua identidade
-              </h3>
-              <p className="text-gray-500 text-sm leading-relaxed mb-6">
-                6 temas de cores impecáveis. As fotos saem prontas com a identidade da festa.
-              </p>
-
-              {/* Swatches interativos — troca a cor do site inteiro */}
-              <div className="mt-auto">
-                <div className="flex items-center gap-2.5 mb-3">
-                  {themes.map((theme) => {
-                    const isActive = active.id === theme.id;
-                    return (
-                      <button
-                        key={theme.id}
-                        title={theme.label}
-                        data-swatch={theme.color}
-                        onClick={(e) => handleSwatch(theme, e)}
-                        className="relative w-8 h-8 rounded-full border-2 border-white cursor-pointer focus:outline-none"
-                        style={{
-                          background: theme.color,
-                          scale: isActive ? '1.28' : '1',
-                          boxShadow: isActive
-                            ? `0 0 0 3px white, 0 0 0 5.5px ${theme.color}, 0 6px 16px ${theme.light}`
-                            : '0 2px 8px rgba(0,0,0,0.18)',
-                          transition: 'box-shadow 0.35s ease',
-                        }}
-                        aria-pressed={isActive}
-                        onMouseEnter={(e) => {
-                          if (!isActive) {
-                            gsap.to(e.currentTarget, { scale: 1.18, duration: 0.22, ease: 'back.out(2)' });
-                          }
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isActive) {
-                            gsap.to(e.currentTarget, { scale: 1, duration: 0.2, ease: 'power2.out' });
-                          }
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                {/* Active label */}
-                <p
-                  className="text-[11px] font-bold uppercase tracking-widest transition-colors duration-400"
-                  style={{ color: active.color }}
-                >
-                  ● Tema {active.label} ativo
-                </p>
-              </div>
-
-            </div>
+            <ThemeLayoutPreview />
           </div>
 
           {/* Card D — Download */}
           <div
-            className={`lg:col-span-4 bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
+            className={`bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
             style={{ transitionDelay: '300ms' }}
           >
             <div className="p-8 flex flex-col h-full">
@@ -227,7 +163,7 @@ export function BenefitsSection() {
 
           {/* Card E — Qualquer evento */}
           <div
-            className={`lg:col-span-4 bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
+            className={`bento-card bento-card-hover bg-white border border-[#ede7e4]/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl ${anim()}`}
             style={{ transitionDelay: '400ms' }}
           >
             <div className="p-8 flex flex-col h-full">
@@ -257,6 +193,8 @@ export function BenefitsSection() {
                 ))}
               </div>
             </div>
+          </div>
+
           </div>
 
           {/* Card F — Configuração rápida (full width) */}

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmailCaptureModal } from '@/components/EmailCaptureModal';
 import { FAQ } from '@/components/FAQ';
-import { createGuestCheckout } from '@/lib/checkout';
+import { createGuestCheckout, caktoCheckoutPath } from '@/lib/checkout';
+import { trackProductEvent } from '@/lib/productAnalytics';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { useScrollTriggerConfig } from '@/hooks/useGSAP';
 import { useAutoAnimations } from '@/hooks/usePageAnimations';
@@ -23,18 +24,15 @@ export default function Index() {
   const [selectedPlan, setSelectedPlan] = useState<{ planType: string, planName: string, price: number } | null>(null);
 
   const handleSelectPlan = (planType: string, planName: string, price: number) => {
+    trackProductEvent('plan_selected', { plan_type: planType, amount: price, currency: 'BRL', source: 'landing' });
     setSelectedPlan({ planType, planName, price });
     setShowEmailModal(true);
   };
 
   const handleEmailSubmit = async (email: string) => {
-    try {
-      const { checkoutUrl } = await createGuestCheckout(selectedPlan!.planType, email);
-      window.location.href = checkoutUrl;
-    } catch (error) {
-      console.error('Error creating checkout:', error);
-      alert('Erro ao processar pagamento. Tente novamente.');
-    }
+    if (!selectedPlan) throw new Error('Selecione um plano para continuar.');
+    const checkout = await createGuestCheckout(selectedPlan.planType, email);
+    navigate(caktoCheckoutPath(checkout));
   };
 
   // Inicializar smooth scroll e ScrollTrigger

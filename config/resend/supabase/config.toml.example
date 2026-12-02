@@ -1,0 +1,11 @@
+# Supabase Auth sends signup, recovery and magic-link emails through Resend.
+# Copy to config.toml in this directory after verifying your sender domain.
+# The environment variables are read by the CLI; never commit their values.
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "env(LUME_EMAIL_FROM)"
+sender_name = "Lume"

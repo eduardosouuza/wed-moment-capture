@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, Zap, Crown, Sparkles, ArrowLeft, ArrowRight, Shield, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePayment } from '@/hooks/usePayment';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/hooks/use-toast';
+import { isPurchaseCreationEnabled, purchaseUnavailableMessage } from '@/lib/purchaseAvailability';
 
 interface Plan {
     id: 'basico' | 'standard' | 'premium';
@@ -27,8 +28,8 @@ const plans: Plan[] = [
         id: 'basico',
         name: 'Básico',
         price: 29.90,
-        idealGuests: 'Ideal para até 30 convidados',
-        photoCount: '30 fotos',
+        idealGuests: 'Até 30 fotos por evento',
+        photoCount: 'Até 30 fotos',
         icon: Zap,
         accent: 'text-blue-600',
         accentBg: 'bg-blue-50',
@@ -36,18 +37,17 @@ const plans: Plan[] = [
         photoText: 'text-blue-700',
         buttonStyle: 'bg-gray-900 hover:bg-gray-800 text-white',
         features: [
+            'Até 30 fotos por evento',
             'Apenas fotos (sem vídeo)',
-            '1 evento ativo',
-            'QR Code personalizado',
-            'Temas básicos',
+            '1 evento ativo por vez',
         ],
     },
     {
         id: 'standard',
         name: 'Standard',
         price: 49.90,
-        idealGuests: 'Ideal para até 100 convidados',
-        photoCount: '300 fotos + vídeos',
+        idealGuests: 'Até 300 fotos e 50 vídeos por evento',
+        photoCount: 'Até 300 fotos e 50 vídeos',
         icon: Sparkles,
         accent: 'text-purple-600',
         accentBg: 'bg-purple-50',
@@ -56,20 +56,16 @@ const plans: Plan[] = [
         buttonStyle: 'bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white shadow-lg shadow-purple-500/25',
         popular: true,
         features: [
-            '1 evento ativo',
-            'Temas premium',
-            'Galeria personalizada',
-            'Qualidade original',
-            'Suporte por email',
-            'Sem marca d\'água',
+            'Até 300 fotos e 50 vídeos por evento',
+            '1 evento ativo por vez',
         ],
     },
     {
         id: 'premium',
         name: 'Premium',
         price: 99.90,
-        idealGuests: 'Ideal para grandes eventos',
-        photoCount: 'Ilimitado',
+        idealGuests: 'Até 9.999 fotos e 9.999 vídeos por evento',
+        photoCount: 'Até 9.999 fotos e 9.999 vídeos',
         icon: Crown,
         accent: 'text-amber-600',
         accentBg: 'bg-amber-50',
@@ -77,15 +73,8 @@ const plans: Plan[] = [
         photoText: 'text-amber-700',
         buttonStyle: 'bg-gray-900 hover:bg-gray-800 text-white',
         features: [
+            'Até 9.999 fotos e 9.999 vídeos por evento',
             'Eventos ilimitados',
-            'Todos os temas premium',
-            'Galeria personalizada',
-            'Download de fotos e vídeos',
-            'Armazenamento ilimitado',
-            'Logo personalizado',
-            'Domínio customizado',
-            'Suporte prioritário',
-            'Analytics avançado',
         ],
     },
 ];
@@ -95,65 +84,55 @@ export default function Plans() {
     const [searchParams] = useSearchParams();
     const { createPayment, loading } = usePayment();
     const { toast } = useToast();
-    const [eventId, setEventId] = useState<string | null>(null);
+    const [events, setEvents] = useState<{ id: string; name: string }[]>([]);
+    const [selectedEventId, setSelectedEventId] = useState('');
     const [loadingEvent, setLoadingEvent] = useState(true);
-    const [noEventFound, setNoEventFound] = useState(false);
+    const [eventLoadError, setEventLoadError] = useState('');
+    const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    const selectedEvent = events.find(event => event.id === selectedEventId && isUuid(event.id));
 
     useEffect(() => {
-        const urlEventId = searchParams.get('eventId');
-
-        if (urlEventId) {
-            setEventId(urlEventId);
-            setLoadingEvent(false);
-        } else {
-            const getUserEvent = async () => {
-                try {
-                    const { data: { user } } = await supabase.auth.getUser();
-                    if (!user) {
-                        setLoadingEvent(false);
-                        setNoEventFound(true);
-                        return;
-                    }
-
-                    // Buscar último evento do usuário
-                    const { data: events } = await supabase
-                        .from('events')
-                        .select('id')
-                        .eq('user_id', user.id)
-                        .order('created_at', { ascending: false })
-                        .limit(1) as { data: { id: string }[] | null };
-
-                    if (events && events.length > 0) {
-                        setEventId(events[0].id);
-                        setNoEventFound(false);
-                    } else {
-                        setNoEventFound(true);
-                    }
-                } catch (err) {
-                    console.error('Error fetching event:', err);
-                    setNoEventFound(true);
-                } finally {
-                    setLoadingEvent(false);
+        let disposed = false;
+        setLoadingEvent(true);
+        setEventLoadError('');
+        const loadOwnedEvents = async () => {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) throw new Error('Authentication required');
+                const { data, error } = await supabase
+                    .from('events')
+                    .select('id, name')
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
+                const ownedEvents = (data || []).filter(event => isUuid(event.id));
+                const requestedId = searchParams.get('eventId');
+                const requestedEvent = ownedEvents.find(event => event.id === requestedId);
+                if (!disposed) {
+                    setEvents(ownedEvents);
+                    setSelectedEventId(requestedEvent?.id || (ownedEvents.length === 1 ? ownedEvents[0].id : ''));
                 }
-            };
-
-            getUserEvent();
-        }
+            } catch (error) {
+                console.error('Error fetching events:', error);
+                if (!disposed) {
+                    setEvents([]);
+                    setSelectedEventId('');
+                    setEventLoadError('Não foi possível carregar seus eventos. Tente novamente em instantes.');
+                }
+            } finally {
+                if (!disposed) setLoadingEvent(false);
+            }
+        };
+        void loadOwnedEvents();
+        return () => { disposed = true; };
     }, [searchParams]);
 
     const handleSelectPlan = async (planId: string) => {
-        if (!eventId) {
-            toast({
-                title: 'Nenhum evento encontrado',
-                description: 'Crie um evento primeiro para ativar um plano.',
-                variant: 'destructive',
-            });
-            navigate('/events/new');
-            return;
-        }
-
+        if (!selectedEvent || !isUuid(selectedEvent.id)) return;
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) { navigate('/login'); return; }
         const result = await createPayment({
-            eventId,
+            eventId: selectedEvent.id,
             planType: planId as 'basico' | 'standard' | 'premium',
         });
 
@@ -188,32 +167,38 @@ export default function Plans() {
                         Escolha Seu <span className="bg-gradient-to-r from-purple-600 to-violet-600 bg-clip-text text-transparent">Plano</span>
                     </h1>
                     <p className="text-gray-500 text-lg max-w-xl mx-auto">
-                        Pague apenas pelo que usar. Sem mensalidades ou taxas escondidas.
+                        Pagamento único, sem mensalidade. Confira os limites de cada plano.
                     </p>
                 </div>
 
-                {/* Banner */}
+                {/* Event selection and no-event CTA */}
                 {loadingEvent ? (
                     <div className="max-w-2xl mx-auto mb-12 bg-gray-100 rounded-2xl p-5 text-center animate-pulse">
                         <p className="text-gray-400">Buscando seus eventos...</p>
                     </div>
-                ) : noEventFound ? (
-                    <div className="max-w-2xl mx-auto mb-12 bg-amber-50 border border-amber-200 rounded-2xl p-5 flex items-center justify-between">
+                ) : eventLoadError ? (
+                    <div role="alert" className="max-w-2xl mx-auto mb-12 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center text-amber-900">{eventLoadError}</div>
+                ) : events.length === 0 ? (
+                    <div className="max-w-2xl mx-auto mb-12 bg-amber-50 border border-amber-200 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
                         <div>
                             <h3 className="font-semibold text-amber-800">Nenhum evento encontrado</h3>
-                            <p className="text-sm text-amber-600">Crie um evento primeiro para ativar um plano</p>
+                            <p className="text-sm text-amber-700">Crie um evento antes de contratar um plano.</p>
                         </div>
-                        <Button
-                            onClick={() => navigate('/events/new')}
-                            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl"
-                        >
-                            Criar Evento
-                        </Button>
+                        <Link to="/events/new" className="inline-flex items-center justify-center rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Criar evento</Link>
+                    </div>
+                ) : events.length > 1 ? (
+                    <div className="max-w-2xl mx-auto mb-8">
+                        <label htmlFor="plan-event" className="mb-2 block text-sm font-semibold text-gray-700">Evento para o plano</label>
+                        <select id="plan-event" value={selectedEventId} onChange={event => setSelectedEventId(event.target.value)} className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3">
+                            <option value="">Selecione um evento</option>
+                            {events.map(event => <option key={event.id} value={event.id}>{event.name}</option>)}
+                        </select>
+                        {!selectedEvent && <p role="status" className="mt-2 text-sm text-amber-800">Selecione um evento antes de contratar um plano.</p>}
                     </div>
                 ) : null}
-
                 {/* Pricing Cards */}
-                <div className="grid md:grid-cols-3 gap-6 lg:gap-8 items-start">
+                {!isPurchaseCreationEnabled() && <div role="status" className="max-w-2xl mx-auto mb-8 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center text-amber-900">{purchaseUnavailableMessage}</div>}
+                <div id="plan-options" className="grid md:grid-cols-3 gap-6 lg:gap-8 items-start">
                     {plans.map((plan) => (
                         <div
                             key={plan.id}
@@ -230,7 +215,7 @@ export default function Plans() {
                                 <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                                     <span className="inline-flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-violet-600 text-white px-5 py-2 rounded-full text-xs font-bold shadow-lg shadow-purple-500/30 uppercase tracking-wider">
                                         <Sparkles className="w-3.5 h-3.5" />
-                                        Mais Popular
+                                        Destaque
                                     </span>
                                 </div>
                             )}
@@ -252,7 +237,7 @@ export default function Plans() {
                                     <span className="text-5xl font-extrabold text-gray-900 tracking-tight">
                                         {plan.price.toFixed(2).replace('.', ',')}
                                     </span>
-                                    <span className="ml-2 text-sm text-gray-400">/evento</span>
+                                    <span className="ml-2 text-sm text-gray-400">pagamento único</span>
                                 </div>
                             </div>
 
@@ -285,7 +270,7 @@ export default function Plans() {
                             {/* CTA */}
                             <Button
                                 onClick={() => handleSelectPlan(plan.id)}
-                                disabled={loadingEvent || noEventFound || loading}
+                                disabled={loadingEvent || loading || !isPurchaseCreationEnabled() || !selectedEvent || !isUuid(selectedEvent.id)}
                                 className={`w-full py-6 text-sm font-semibold rounded-xl transition-all ${plan.buttonStyle} disabled:opacity-50 disabled:cursor-not-allowed`}
                             >
                                 {loading ? 'Processando...' : plan.popular ? 'Começar Agora' : 'Escolher Plano'}
@@ -293,7 +278,7 @@ export default function Plans() {
                             </Button>
 
                             <p className="text-center text-xs mt-4 text-gray-400">
-                                Pagamento único por evento
+                                Pagamento único
                             </p>
                         </div>
                     ))}
@@ -303,7 +288,7 @@ export default function Plans() {
                 <div className="mt-16 flex flex-wrap items-center justify-center gap-8 text-sm text-gray-500">
                     <div className="flex items-center gap-2">
                         <Shield className="w-4 h-4 text-emerald-500" />
-                        <span>Pagamento seguro via Stripe</span>
+                        <span>Pagamento seguro via Cakto</span>
                     </div>
                     <div className="flex items-center gap-2">
                         <Zap className="w-4 h-4 text-amber-500" />

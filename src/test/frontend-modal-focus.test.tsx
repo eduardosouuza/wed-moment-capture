@@ -1,0 +1,32 @@
+﻿import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { afterEach, it, expect, vi } from 'vitest';
+import { CameraConfirmationModal } from '@/components/camera/CameraConfirmationModal';
+afterEach(cleanup);
+it('contains focus, wraps Tab both ways, cancels on Escape and restores trigger', () => {
+ const trigger = document.createElement('button'); document.body.append(trigger); trigger.focus();
+ const cancel = vi.fn();
+ const view = render(<CameraConfirmationModal finalImageData="" onConfirm={vi.fn()} onCancel={cancel} />);
+ const first = screen.getByRole('button', { name: 'Cancelar' });
+ const last = screen.getByRole('button', { name: 'Salvar na Galeria' });
+ expect(first).toHaveFocus();
+ fireEvent.keyDown(document, { key: 'Tab', shiftKey: true }); expect(last).toHaveFocus();
+ fireEvent.keyDown(document, { key: 'Tab' }); expect(first).toHaveFocus();
+ trigger.focus(); expect(first).toHaveFocus();
+ fireEvent.keyDown(document, { key: 'Escape' }); expect(cancel).toHaveBeenCalledOnce();
+ view.unmount(); expect(trigger).toHaveFocus(); trigger.remove();
+});
+it('keeps focus in pending dialog and ignores Escape, then allows retry', () => {
+ const cancel = vi.fn(); const confirm = vi.fn();
+ const props = { finalImageData: '', onConfirm: confirm, onCancel: cancel };
+ const view = render(<CameraConfirmationModal {...props} />);
+ view.rerender(<CameraConfirmationModal {...props} pending />);
+ const dialog = screen.getByRole('dialog', { name: 'Confirmar Fotos' });
+ expect(dialog).toHaveFocus(); expect(dialog).toHaveAttribute('aria-busy', 'true');
+ fireEvent.keyDown(document, { key: 'Escape' }); expect(cancel).not.toHaveBeenCalled();
+ fireEvent.keyDown(document, { key: 'Tab' }); expect(dialog).toHaveFocus();
+ expect(screen.getByRole('button', { name: 'Salvando...' })).toBeDisabled();
+ view.rerender(<CameraConfirmationModal {...props} error="offline" />);
+ expect(screen.getByRole('alert')).toHaveTextContent('offline');
+ fireEvent.keyDown(document, { key: 'Tab' }); expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+ fireEvent.click(screen.getByRole('button', { name: 'Salvar na Galeria' })); expect(confirm).toHaveBeenCalledOnce();
+});

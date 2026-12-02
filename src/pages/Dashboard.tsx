@@ -19,9 +19,10 @@ import 'driver.js/dist/driver.css';
 import type { Event } from '@/types/database';
 
 const PLAN_LIMITS: Record<string, { events: number; photos: number; label: string }> = {
-    basico: { events: 1, photos: 100, label: 'Básico' },
-    standard: { events: 1, photos: Infinity, label: 'Standard' },
-    premium: { events: Infinity, photos: Infinity, label: 'Premium' },
+    free: { events: 0, photos: 0, label: 'Sem plano ativo' },
+    basico: { events: 1, photos: 30, label: 'Básico' },
+    standard: { events: 1, photos: 300, label: 'Standard' },
+    premium: { events: Infinity, photos: 9999, label: 'Premium' },
 };
 
 export default function Dashboard() {
@@ -202,10 +203,11 @@ export default function Dashboard() {
         );
     }
 
-    const currentPlan = profile?.plan || 'basico';
-    const limits = PLAN_LIMITS[currentPlan] || PLAN_LIMITS.basico;
+    const currentPlan = profile?.plan || 'free';
+    const limits = PLAN_LIMITS[currentPlan] || PLAN_LIMITS.free;
+    const activeEventCount = events.filter(event => event.is_active).length;
     const totalPhotos = Object.values(mediaCount).reduce((a, b) => a + b, 0);
-    const planLabel = PLAN_LIMITS[currentPlan]?.label || 'Básico';
+    const planLabel = limits.label;
 
     return (
         <div className="min-h-screen bg-[#F8F9FA]">
@@ -277,7 +279,7 @@ export default function Dashboard() {
                     <Button
                         onClick={() => navigate('/events/new')}
                         className="btn-rose px-5 rounded-xl text-sm font-bold shadow-sm"
-                        disabled={limits.events !== Infinity && events.length >= limits.events}
+                        disabled={limits.events !== Infinity && activeEventCount >= limits.events}
                     >
                         <Plus className="w-4 h-4 mr-2" />
                         Novo Evento
@@ -336,7 +338,7 @@ export default function Dashboard() {
                                     Desbloqueie mais recursos
                                 </h3>
                                 <p className="text-gray-400 text-sm max-w-md">
-                                    Mais eventos, fotos ilimitadas, sem marca d'água e suporte prioritário.
+                                    Standard: até 300 fotos e 50 vídeos por evento, 1 evento ativo por vez. Premium: até 9.999 fotos e 9.999 vídeos por evento, eventos ilimitados.
                                 </p>
                             </div>
                             <Button

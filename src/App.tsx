@@ -9,10 +9,13 @@ import { ThemeTransition } from "@/components/ThemeTransition";
 
 // Landing page carrega eagerly (primeira coisa que o usuário vê)
 import Index from "./pages/Index";
+import { ProductAnalytics } from '@/components/ProductAnalytics';
 
 // Todas as outras páginas carregam sob demanda (lazy loading)
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
+const RecoverPurchase = lazy(() => import("./pages/RecoverPurchase"));
+const PaymentCheckout = lazy(() => import("./pages/PaymentCheckout"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const NewEvent = lazy(() => import("./pages/NewEvent"));
@@ -26,7 +29,7 @@ const Privacidade = lazy(() => import("./pages/Privacidade"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5 * 60 * 1000,  // 5 minutos - dados ficam "frescos" por 5 min
+    staleTime: 5 * 60 * 1000,  // 5 minutos - dados ficam "frescos" por 5 min
       gcTime: 10 * 60 * 1000,    // 10 minutos - cache persiste por 10 min
       refetchOnWindowFocus: false, // Não rebusca ao focar a janela
       retry: 1,                    // 1 retry em caso de falha
@@ -55,12 +58,15 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <ProductAnalytics />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* Rotas públicas */}
                 <Route path="/" element={<Index />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/recover-purchase" element={<RecoverPurchase />} />
+                <Route path="/payment" element={<PaymentCheckout />} />
                 <Route path="/plans" element={<Plans />} />
                 <Route path="/termos" element={<Termos />} />
                 <Route path="/privacidade" element={<Privacidade />} />
@@ -72,7 +78,7 @@ const App = () => (
                 <Route
                   path="/dashboard"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute requirePayment={false}>
                       <Dashboard />
                     </ProtectedRoute>
                   }

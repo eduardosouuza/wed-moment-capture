@@ -19,34 +19,27 @@ const plans: Plan[] = [
         name: 'Básico',
         price: 29.90,
         planType: 'basico',
-        idealGuests: 'Ideal para até 30 convidados',
+        idealGuests: 'Até 30 fotos por evento',
         icon: Zap,
         iconColor: 'text-gray-400',
         iconBg: 'bg-gray-50',
         features: [
-            '30 Fotos por evento',
+            'Até 30 fotos por evento',
             'Apenas fotos (sem vídeo)',
-            '1 evento ativo',
-            'QR Code personalizado',
-            'Temas básicos',
+            '1 evento ativo por vez',
         ],
     },
     {
         name: 'Standard',
         price: 49.90,
         planType: 'standard',
-        idealGuests: 'Ideal para até 100 convidados',
+        idealGuests: 'Até 300 fotos e 50 vídeos por evento',
         icon: Sparkles,
         iconColor: 'text-[#E85A70]',
         iconBg: 'bg-[#FDF2F4]',
         features: [
-            'Fotos e vídeos por evento',
-            '1 evento ativo',
-            'Temas premium',
-            'Galeria personalizada',
-            'Qualidade original',
-            'Suporte por email',
-            'Sem marca d\'água',
+            'Até 300 fotos e 50 vídeos por evento',
+            '1 evento ativo por vez',
         ],
         popular: true,
         highlighted: true,
@@ -55,22 +48,13 @@ const plans: Plan[] = [
         name: 'Premium',
         price: 99.90,
         planType: 'premium',
-        idealGuests: 'Eventos ilimitados',
+        idealGuests: 'Até 9.999 fotos e 9.999 vídeos por evento',
         icon: Crown,
         iconColor: 'text-amber-500',
         iconBg: 'bg-amber-50',
         features: [
-            'Fotos e vídeos ilimitados',
+            'Até 9.999 fotos e 9.999 vídeos por evento',
             'Eventos ilimitados',
-            'Todos os temas premium',
-            'Galeria personalizada',
-            'Download de fotos e vídeos',
-            'Armazenamento ilimitado',
-            'Qualidade original',
-            'Logo personalizado',
-            'Domínio customizado',
-            'Suporte prioritário',
-            'Analytics avançado',
         ],
     },
 ];
@@ -104,7 +88,7 @@ export function PricingCards({ onSelectPlan }: PricingCardsProps) {
                                     boxShadow: '0 8px 20px -8px rgba(232,90,112,0.6)'
                                 }}>
                                 <Sparkles className="w-3.5 h-3.5" />
-                                <span>Mais Popular</span>
+                                <span>Destaque</span>
                             </span>
                         </div>
                     )}
@@ -127,7 +111,7 @@ export function PricingCards({ onSelectPlan }: PricingCardsProps) {
                             <span className="font-display text-6xl font-extrabold text-[#1c1c1e] tracking-tight">
                                 {plan.price.toFixed(2).replace('.', ',')}
                             </span>
-                            <span className="ml-2 text-sm text-gray-400 font-medium">/evento</span>
+                            <span className="ml-2 text-sm text-gray-400 font-medium">pagamento único</span>
                         </div>
                         {plan.originalPrice && (
                             <div className="text-sm line-through mt-1 text-gray-400">
@@ -166,7 +150,7 @@ export function PricingCards({ onSelectPlan }: PricingCardsProps) {
                     </button>
 
                     <p className="text-center text-xs mt-4 text-gray-400 font-medium">
-                        Pagamento único por evento
+                        Pagamento único
                     </p>
                 </div>
             ))}

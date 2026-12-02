@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, Check, Trash2, Loader2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { listEventMedia } from '@/lib/eventAccess';
+import { toast } from 'sonner';
 import type { Event } from '@/types/database';
 
 interface PendingMedia {
   id: string;
-  file_path: string;
   media_type: 'photo' | 'video';
   uploaded_at: string;
   url: string;
@@ -23,31 +24,23 @@ export function ModerationPanel({ event, onClose, onCountChange }: ModerationPan
   const [processing, setProcessing] = useState<Set<string>>(new Set());
 
   const fetchPending = useCallback(async () => {
-    const { data } = await supabase
-      .from('media')
-      .select('id, file_path, media_type, uploaded_at')
-      .eq('event_id', event.id)
-      .eq('moderation_status', 'pending')
-      .order('uploaded_at', { ascending: true });
-
-    const items = (data ?? []).map(m => ({
-      ...m,
-      url: supabase.storage.from('media-bucket').getPublicUrl(m.file_path).data.publicUrl,
-    })) as PendingMedia[];
-
-    setPending(items);
-    onCountChange(items.length);
-    setLoading(false);
+    try {
+      const items = await listEventMedia(event.id, 0, 100, true);
+      setPending(items);
+      onCountChange(items.length);
+    } catch { toast.error('Não foi possível carregar as mídias pendentes.'); }
+    finally { setLoading(false); }
   }, [event.id, onCountChange]);
 
   useEffect(() => { fetchPending(); }, [fetchPending]);
 
   const approve = async (id: string) => {
     setProcessing(prev => new Set(prev).add(id));
-    await supabase
+    const { error } = await supabase
       .from('media')
       .update({ is_approved: true, moderation_status: 'approved' })
       .eq('id', id);
+    if (error) { toast.error('Falha ao aprovar mídia.'); setProcessing(new Set()); return; }
     setPending(prev => {
       const next = prev.filter(m => m.id !== id);
       onCountChange(next.length);
@@ -58,10 +51,11 @@ export function ModerationPanel({ event, onClose, onCountChange }: ModerationPan
 
   const reject = async (id: string) => {
     setProcessing(prev => new Set(prev).add(id));
-    await supabase
+    const { error } = await supabase
       .from('media')
       .update({ is_approved: false, moderation_status: 'rejected' })
       .eq('id', id);
+    if (error) { toast.error('Falha ao rejeitar mídia.'); setProcessing(new Set()); return; }
     setPending(prev => {
       const next = prev.filter(m => m.id !== id);
       onCountChange(next.length);
@@ -72,12 +66,12 @@ export function ModerationPanel({ event, onClose, onCountChange }: ModerationPan
 
   const approveAll = async () => {
     const ids = pending.map(m => m.id);
-    await supabase
+    const { error } = await supabase
       .from('media')
       .update({ is_approved: true, moderation_status: 'approved' })
       .in('id', ids);
-    setPending([]);
-    onCountChange(0);
+    if (error) { toast.error('Falha ao aprovar mídias.'); return; }
+    await fetchPending();
   };
 
   return (

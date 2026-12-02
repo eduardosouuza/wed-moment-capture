@@ -16,7 +16,7 @@ interface QRCodeCustomizerProps {
     level: string;
     logoUrl: string | null;
     logoSize: number;
-    onChange: (field: string, value: any) => void;
+    onChange: (field: string, value: string | number | boolean) => void;
     previewUrl: string;
     themeColor?: string;
 }
@@ -46,7 +46,7 @@ export function QRCodeCustomizer({
                                 fgColor={fgColor}
                                 bgColor={bgColor}
                                 includeMargin={includeMargin}
-                                level={level as any}
+                                level={level === 'L' || level === 'M' || level === 'Q' || level === 'H' ? level : 'M'}
                                 imageSettings={logoUrl ? {
                                     src: logoUrl,
                                     height: logoSize,

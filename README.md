@@ -55,8 +55,8 @@
 ## 📦 **Instalação**
 
 ### **Pré-requisitos**
-- Node.js 18+ 
-- npm ou yarn
+- Node.js 24.15.0 + npm 11.12.1 (ambiente local validado; Vite requer Node ^20.19.0 ou >=22.12.0)
+- npm (usar package-lock.json para instalação reproduzível)
 - Conta no Supabase
 
 ### **Passo 1: Clone o Repositório**
@@ -67,7 +67,7 @@ cd eventcapture
 
 ### **Passo 2: Instale as Dependências**
 ```bash
-npm install
+npm ci
 ```
 
 ### **Passo 3: Configure Variáveis de Ambiente**
@@ -93,7 +93,7 @@ VITE_SUPABASE_ANON_KEY=sua-chave-anonima-aqui
 npm run dev
 ```
 
-Acesse: `http://localhost:5173`
+Acesse: `http://127.0.0.1:8080`
 
 ---
 
@@ -262,7 +262,7 @@ npm test
 ### **Erro: "Failed to load module"**
 ```bash
 rm -rf node_modules
-npm install
+npm ci
 ```
 
 ### **QR Code não aparece**

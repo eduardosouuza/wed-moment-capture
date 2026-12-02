@@ -149,7 +149,7 @@ export function QRCodeFrameModal({ event, onClose }: QRCodeFrameModalProps) {
       setTimeout(function() { window.print(); }, 600);
       window.addEventListener('afterprint', function() { window.close(); });
     });
-  <\/script>
+  </script>
 </body>
 </html>`);
     win.document.close();

@@ -8,9 +8,8 @@ import { applyTheme } from '@/lib/themes';
 
 export default function EventPage() {
     const { slug } = useParams<{ slug: string }>();
-    const { event, loading, error } = useEvent(slug);
+    const { event, loading, error, fetchEvent } = useEvent(slug);
     const navigate = useNavigate();
-    const [unlockedByUser, setUnlockedByUser] = useState(false);
 
     useEffect(() => {
         if (!slug) navigate('/');
@@ -73,12 +72,8 @@ export default function EventPage() {
     }
 
     // Verifica se o evento requer senha e se já está desbloqueado
-    const isPasswordProtected = event.requires_password && event.password_hash;
-    const isUnlocked = !isPasswordProtected || unlockedByUser ||
-        sessionStorage.getItem(`lume-unlocked-${event.id}`) === '1';
-
-    if (!isUnlocked) {
-        return <EventPasswordGate event={event} onUnlock={() => setUnlockedByUser(true)} />;
+    if (event.requires_password) {
+        return <EventPasswordGate event={event} onUnlock={() => { if (slug) void fetchEvent(slug); }} />;
     }
 
     return (

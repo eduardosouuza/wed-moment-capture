@@ -57,6 +57,12 @@ serve(async (req) => {
             .eq('id', eventId)
             .single();
 
+        if (!event || event.user_id !== caller.id) {
+            return new Response(JSON.stringify({ error: 'Evento indispon?vel' }), {
+                status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            });
+        }
+
         // Check subscription
         const { data: subscription, error: subscriptionError } = await supabase
             .from('subscriptions')
@@ -146,7 +152,8 @@ serve(async (req) => {
         return new Response(JSON.stringify(status, null, 2), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
-    } catch (error: any) {
+    } catch (caught: unknown) {
+        const error = caught instanceof Error ? caught : new Error("Unexpected error");
         console.error('Error in check-payment-status:', error);
         return new Response(
             JSON.stringify({ error: error.message }),

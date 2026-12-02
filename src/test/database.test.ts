@@ -26,8 +26,8 @@ describe('Database Types', () => {
     expect(media.file_path).toBe('photos/test.jpg');
     expect(media.media_type).toBe('photo');
     // Optional fields should not be required
-    expect((media as any).likes).toBeUndefined();
-    expect((media as any).views).toBeUndefined();
+    expect(Reflect.get(media, 'likes')).toBeUndefined();
+    expect(Reflect.get(media, 'views')).toBeUndefined();
   });
 
   it('Profile type has required fields', () => {

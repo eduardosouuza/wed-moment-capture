@@ -1,3 +1,5 @@
+import { uploadEventMedia } from '@/lib/eventAccess';
+import { trackProductEvent } from '@/lib/productAnalytics';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -28,6 +30,9 @@ export function useCamera({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const savingRef = useRef(false);
+    const cameraGeneration = useRef(0);
+    const activeRef = useRef(false);
 
     const [error, setError] = useState('');
     const [status, setStatus] = useState('Iniciando...');
@@ -40,6 +45,8 @@ export function useCamera({
     const [countdown, setCountdown] = useState(0);
     const [showConfirmation, setShowConfirmation] = useState(false);
     const [finalImageData, setFinalImageData] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     const stopRecording = useCallback(() => {
         if (mediaRecorderRef.current && isRecording) {
@@ -88,6 +95,8 @@ export function useCamera({
     }, [isRecording, stopRecording]);
 
     const startCamera = useCallback(async () => {
+        const generation = ++cameraGeneration.current;
+        setError('');
         try {
             setStatus('Verificando se a câmera está disponível...');
 
@@ -111,6 +120,7 @@ export function useCamera({
             } catch (err: unknown) {
                 if (err instanceof Error && err.name === 'NotReadableError') {
                     await new Promise(resolve => setTimeout(resolve, 1000));
+                    if (!activeRef.current || generation !== cameraGeneration.current) return;
                     stream = await navigator.mediaDevices.getUserMedia({
                         video: { facingMode },
                         audio: mode === 'video',
@@ -120,7 +130,12 @@ export function useCamera({
                 }
             }
 
+            if (!activeRef.current || generation !== cameraGeneration.current) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
             streamRef.current = stream;
+            trackProductEvent('camera_opened', { mode, facing_mode: facingMode });
             setStatus('Câmera obtida, inicializando vídeo...');
 
             if (videoRef.current) {
@@ -134,6 +149,7 @@ export function useCamera({
                 };
             }
         } catch (err: unknown) {
+            if (!activeRef.current || generation !== cameraGeneration.current) return;
             const msg = err instanceof Error ? err.message : 'Erro desconhecido';
             setError(`Erro: ${msg}`);
             setStatus('Erro ao acessar câmera');
@@ -141,8 +157,18 @@ export function useCamera({
     }, [facingMode, mode]);
 
     useEffect(() => {
-        startCamera();
+        activeRef.current = true;
+        void startCamera();
         return () => {
+            activeRef.current = false;
+            cameraGeneration.current++;
+            const recorder = mediaRecorderRef.current;
+            if (recorder) {
+                recorder.onstop = null;
+                recorder.ondataavailable = null;
+                if (recorder.state !== 'inactive') recorder.stop();
+                mediaRecorderRef.current = null;
+            }
             if (streamRef.current) {
                 streamRef.current.getTracks().forEach(track => track.stop());
             }
@@ -283,16 +309,30 @@ export function useCamera({
         if (!streamRef.current) return;
 
         try {
-            const options: MediaRecorderOptions = {
-                mimeType: 'video/webm;codecs=vp9,opus',
-                videoBitsPerSecond: 2500000,
-            };
-
-            let mediaRecorder: MediaRecorder;
-            try {
-                mediaRecorder = new MediaRecorder(streamRef.current, options);
-            } catch {
+            if (typeof MediaRecorder === 'undefined') {
+                throw new Error('Gravação de vídeo indisponível neste navegador. Use o modo foto.');
+            }
+            const candidates = [
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm',
+                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                'video/mp4',
+            ];
+            let mediaRecorder: MediaRecorder | undefined;
+            for (const mimeType of candidates) {
+                if (typeof MediaRecorder.isTypeSupported === 'function' && !MediaRecorder.isTypeSupported(mimeType)) continue;
+                try {
+                    mediaRecorder = new MediaRecorder(streamRef.current, { mimeType, videoBitsPerSecond: 2500000 });
+                    break;
+                } catch { /* Try the next supported container without relabeling it. */ }
+            }
+            if (!mediaRecorder) {
                 mediaRecorder = new MediaRecorder(streamRef.current);
+            }
+            const baseType = mediaRecorder.mimeType?.split(';')[0].trim().toLowerCase();
+            if (baseType && baseType !== 'video/webm' && baseType !== 'video/mp4') {
+                throw new Error('Formato de vídeo não suportado. Use o modo foto.');
             }
 
             const chunks: Blob[] = [];
@@ -300,40 +340,20 @@ export function useCamera({
                 if (event.data.size > 0) chunks.push(event.data);
             };
 
+            const recordingGeneration = cameraGeneration.current;
             mediaRecorder.onstop = async () => {
-                const blob = new Blob(chunks, { type: 'video/webm' });
+                if (!activeRef.current || recordingGeneration !== cameraGeneration.current) return;
+                const recordedType = mediaRecorder.mimeType || chunks[0]?.type;
+                const blob = new Blob(chunks, { type: recordedType?.split(';')[0].trim().toLowerCase() || 'application/octet-stream' });
                 try {
-                    const fileName = `video_${Date.now()}.webm`;
-                    const { data: uploadData, error: uploadError } = await supabase.storage
-                        .from('media-bucket')
-                        .upload(`videos/${fileName}`, blob, { contentType: 'video/webm', upsert: true });
-
-                    if (uploadError) {
-                        setError(`Erro ao fazer upload do vídeo: ${uploadError.message}`);
-                        return;
-                    }
-
-                    // ✅ Insert record in 'media' table so the gallery can find the video
-                    const { error: insertError } = await supabase
-                        .from('media')
-                        .insert([{
-                            event_id: eventId,
-                            file_path: uploadData.path,
-                            media_type: 'video',
-                            is_approved: !moderationEnabled,
-                            moderation_status: moderationEnabled ? 'pending' : 'approved',
-                        }]);
-
-                    if (insertError) {
-                        console.error('Erro ao salvar metadados do vídeo:', insertError);
-                    }
-
-                    const { data: { publicUrl } } = supabase.storage
-                        .from('media-bucket')
-                        .getPublicUrl(`videos/${uploadData.path}`);
+                    if (!eventId) throw new Error('Evento indisponivel');
+                    await uploadEventMedia(eventId, blob);
+                    if (!activeRef.current || recordingGeneration !== cameraGeneration.current) return;
+                    const publicUrl = URL.createObjectURL(blob);
 
                     onCapture({ type: 'video', data: publicUrl, timestamp: Date.now() });
                 } catch (err: unknown) {
+                    if (!activeRef.current || recordingGeneration !== cameraGeneration.current) return;
                     const msg = err instanceof Error ? err.message : 'Erro desconhecido';
                     setError(`Erro ao processar vídeo: ${msg}`);
                 }
@@ -349,62 +369,42 @@ export function useCamera({
     };
 
     const confirmSave = async () => {
+        if (savingRef.current || !finalImageData) return;
+        savingRef.current = true;
+        setIsSaving(true);
+        setSaveError('');
         try {
             if (maxPhotos && maxPhotos > 0 && eventId) {
                 const { count } = await supabase
                     .from('media')
                     .select('id', { count: 'exact', head: true })
-                    .eq('event_id', eventId);
+                    .eq('event_id', eventId)
+                    .eq('media_type', 'photo');
                 if ((count || 0) >= maxPhotos) {
-                    setError(`❌ Limite de ${maxPhotos} fotos atingido para este evento.`);
-                    setTimeout(() => onClose(), 2500);
-                    return;
+                    throw new Error(`Limite de ${maxPhotos} fotos atingido para este evento.`);
                 }
             }
 
             const compressedBlob = await compressImage(finalImageData, 0.8);
-            const fileName = `photo_${Date.now()}.jpg`;
+            if (!eventId) throw new Error('Evento indisponivel');
+            await uploadEventMedia(eventId, compressedBlob);
+            const publicUrl = URL.createObjectURL(compressedBlob);
 
-            const { data: uploadData, error: uploadError } = await supabase.storage
-                .from('media-bucket')
-                .upload(`photos/${fileName}`, compressedBlob, { contentType: 'image/jpeg' });
-
-            if (uploadError) {
-                console.error('Erro no upload:', uploadError);
-                return;
-            }
-
-            if (uploadData) {
-                const { error: insertError } = await supabase
-                    .from('media')
-                    .insert([{
-                        event_id: eventId,
-                        file_path: uploadData.path,
-                        media_type: 'photo',
-                        is_approved: !moderationEnabled,
-                        moderation_status: moderationEnabled ? 'pending' : 'approved',
-                    }]);
-
-                if (insertError) {
-                    console.error('Erro ao inserir metadados:', insertError);
-                }
-            }
-
-            const { data: { publicUrl } } = supabase.storage
-                .from('media-bucket')
-                .getPublicUrl(`photos/${fileName}`);
-
+            setShowConfirmation(false);
+            setFinalImageData('');
             onCapture({ type: 'photo', data: publicUrl, timestamp: Date.now() });
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Erro desconhecido';
-            console.error('Erro ao salvar foto:', msg);
+            setSaveError(`Não foi possível salvar a foto: ${msg}. Tente novamente.`);
         } finally {
-            setShowConfirmation(false);
-            setFinalImageData('');
+            savingRef.current = false;
+            setIsSaving(false);
         }
     };
 
     const cancelSave = () => {
+        if (savingRef.current) return;
+        setSaveError('');
         setShowConfirmation(false);
         setFinalImageData('');
     };
@@ -427,6 +427,8 @@ export function useCamera({
         countdown,
         showConfirmation,
         finalImageData,
+        isSaving,
+        saveError,
         setMode,
         toggleCamera,
         startCamera,

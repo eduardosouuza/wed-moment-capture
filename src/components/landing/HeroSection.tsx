@@ -1,32 +1,17 @@
-import { useEffect, useState } from 'react';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import { Camera, ArrowRight, PlayCircle, TrendingUp } from 'lucide-react';
 
-const LIVE_EVENTS = [
-  { name: 'Casamento Juliana & Pedro', guests: 48, extra: 31, avatars: [5, 9, 8], label: 'enviando fotos agora' },
-  { name: 'Aniversário 15 anos Sofia', guests: 73, extra: 45, avatars: [12, 14, 17], label: 'enviando fotos agora' },
-  { name: 'Formatura Medicina 2025', guests: 112, extra: 88, avatars: [20, 22, 25], label: 'fotos chegando ao vivo' },
-  { name: 'Casamento Ana & Rafael', guests: 60, extra: 37, avatars: [30, 33, 36], label: 'enviando fotos agora' },
-  { name: 'Festa Corporativa TechCo', guests: 95, extra: 60, avatars: [40, 43, 47], label: 'fotos chegando ao vivo' },
+const DEMO_EVENTS = [
+  { name: 'Casamento Juliana & Pedro', guests: 48, extra: 31, avatars: [5, 9, 8], label: 'exemplo de compartilhamento de fotos' },
+  { name: 'Aniversário 15 anos Sofia', guests: 73, extra: 45, avatars: [12, 14, 17], label: 'exemplo de compartilhamento de fotos' },
+  { name: 'Formatura Medicina 2025', guests: 112, extra: 88, avatars: [20, 22, 25], label: 'exemplo de galeria compartilhada' },
+  { name: 'Casamento Ana & Rafael', guests: 60, extra: 37, avatars: [30, 33, 36], label: 'exemplo de compartilhamento de fotos' },
+  { name: 'Festa Corporativa TechCo', guests: 95, extra: 60, avatars: [40, 43, 47], label: 'exemplo de galeria compartilhada' },
 ];
 
 export function HeroSection() {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
-  const [eventIdx, setEventIdx] = useState(0);
-  const [fade, setFade] = useState(true);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setFade(false);
-      setTimeout(() => {
-        setEventIdx((prev) => (prev + 1) % LIVE_EVENTS.length);
-        setFade(true);
-      }, 350);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const event = LIVE_EVENTS[eventIdx];
+  const event = DEMO_EVENTS[0];
 
   return (
     <section
@@ -133,7 +118,6 @@ export function HeroSection() {
                     width={136}
                     height={310}
                     loading="eager"
-                    fetchPriority="high"
                   />
                 </div>
 
@@ -156,10 +140,10 @@ export function HeroSection() {
                 {/* Badge Ao vivo */}
                 <div className="absolute -top-3 right-12 bg-white rounded-xl px-2.5 py-1.5 shadow-md border border-[#ede7e4] flex items-center gap-1.5 z-20">
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E85A70] opacity-75" />
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-[#E85A70] opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E85A70]" />
                   </span>
-                  <span className="text-[10px] font-bold text-[#E85A70]">Ao vivo</span>
+                  <span className="text-[10px] font-bold text-[#E85A70]">Demonstra&#231;&#227;o</span>
                 </div>
               </div>
             </div>
@@ -172,14 +156,14 @@ export function HeroSection() {
             >
               <div
                 className="flex items-center gap-3 mb-3 transition-opacity duration-300"
-                style={{ opacity: fade ? 1 : 0 }}
+
               >
                 <div className="flex items-center gap-2 px-3 py-1 bg-red-50 rounded-full border border-red-100 flex-shrink-0">
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
                   </span>
-                  <span className="text-[10px] sm:text-xs font-bold text-red-600 tracking-wider uppercase">Ao Vivo</span>
+                  <span className="text-[10px] sm:text-xs font-bold text-red-600 tracking-wider uppercase">Demonstra&#231;&#227;o</span>
                 </div>
                 <span className="text-gray-300 max-sm:hidden">&bull;</span>
                 <span className="text-xs sm:text-sm font-semibold text-[#1c1c1e] truncate">{event.name}</span>
@@ -187,7 +171,7 @@ export function HeroSection() {
 
               <div
                 className="flex items-center gap-4 transition-opacity duration-300"
-                style={{ opacity: fade ? 1 : 0 }}
+
               >
                 <div className="flex -space-x-2 shrink-0">
                   {event.avatars.map((imgId, i) => (

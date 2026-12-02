@@ -63,6 +63,12 @@ serve(async (req) => {
             throw new Error(`Event not found: ${eventError?.message}`);
         }
 
+        if (!event || event.user_id !== caller.id) {
+            return new Response(JSON.stringify({ error: 'Evento indispon?vel' }), {
+                status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            });
+        }
+
         // 2. Check if already converted
         if (!event.is_trial) {
             return new Response(
@@ -154,7 +160,8 @@ serve(async (req) => {
                 headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             }
         );
-    } catch (error: any) {
+    } catch (caught: unknown) {
+        const error = caught instanceof Error ? caught : new Error("Unexpected error");
         console.error('Error in fix-trial-conversion:', error.message);
         return new Response(
             JSON.stringify({

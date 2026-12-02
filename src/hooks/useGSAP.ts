@@ -6,7 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 
 interface UseGSAPOptions {
-    dependencies?: any[];
+    dependencies?: unknown[];
     revertOnUpdate?: boolean;
 }
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, Loader2 } from 'lucide-react';
-import { hashPassword } from '@/lib/crypto';
+import { unlockEvent } from '@/lib/eventAccess';
 import type { Event } from '@/types/database';
 
 interface EventPasswordGateProps {
@@ -19,14 +19,14 @@ export function EventPasswordGate({ event, onUnlock }: EventPasswordGateProps) {
     setLoading(true);
     setError('');
 
-    const hash = await hashPassword(password.trim());
-    if (hash === event.password_hash) {
-      try { sessionStorage.setItem(`lume-unlocked-${event.id}`, '1'); } catch { /* quota */ }
+    try {
+      await unlockEvent(event.id, password);
       onUnlock();
-    } else {
+    } catch {
       setError('Senha incorreta. Tente novamente.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (

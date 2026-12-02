@@ -19,7 +19,7 @@ export default function Privacidade() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
         <h1 className="text-4xl font-bold text-gray-900 mb-2">Política de Privacidade</h1>
-        <p className="text-gray-500 mb-12">Última atualização: Março de 2025</p>
+        <p className="text-gray-500 mb-12">Última atualização: Novembro de 2026</p>
 
         <div className="prose prose-gray max-w-none space-y-8">
           <section>
@@ -29,7 +29,7 @@ export default function Privacidade() {
             </p>
             <ul className="list-disc list-inside text-gray-600 space-y-2 mt-3 ml-4">
               <li>Informações de conta: nome, e-mail e senha (criptografada)</li>
-              <li>Dados de pagamento: processados com segurança por nossos parceiros (Stripe)</li>
+              <li>Dados de pagamento: processados com segurança pela Cakto. Compras anteriores podem ter sido processadas pelo Stripe.</li>
               <li>Fotos e vídeos: conteúdo capturado pelos participantes dos seus eventos</li>
               <li>Dados de uso: informações sobre como você interage com o serviço</li>
             </ul>
@@ -61,9 +61,10 @@ export default function Privacidade() {
               <strong>Não vendemos, compartilhamos ou transferimos</strong> suas informações pessoais ou conteúdo a terceiros, exceto quando necessário para:
             </p>
             <ul className="list-disc list-inside text-gray-600 space-y-2 mt-3 ml-4">
-              <li>Processar pagamentos (Stripe)</li>
+              <li>Processar pagamentos pela Cakto e manter o histórico de compras anteriores</li>
               <li>Cumprir obrigações legais</li>
               <li>Proteger nossos direitos e segurança</li>
+              <li>Analisar navegação, desempenho e falhas do serviço com PostHog, usando identificadores de conta e métricas de uso. Senhas, campos de formulário e conteúdo de fotos e vídeos não são enviados nessa análise.</li>
             </ul>
           </section>
 
@@ -84,7 +85,7 @@ export default function Privacidade() {
           <section>
             <h2 className="text-xl font-semibold text-gray-900 mb-3">6. Cookies</h2>
             <p className="text-gray-600 leading-relaxed">
-              Utilizamos cookies estritamente necessários para o funcionamento do Serviço, como autenticação e preferências de sessão. Não utilizamos cookies de rastreamento ou publicidade.
+              Utilizamos cookies e armazenamento local para autenticação e preferências de sessão. Quando a análise de produto está habilitada, o PostHog também utiliza identificadores para medir navegação, cliques, desempenho e conversão. As gravações de sessão têm campos e textos mascarados; telas com links privados e conteúdo de fotos ou vídeos não são gravadas.
             </p>
           </section>
 

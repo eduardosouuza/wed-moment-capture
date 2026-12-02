@@ -31,7 +31,7 @@ import { hashPassword } from '@/lib/crypto';
 import type { PlanType } from '@/types/database';
 
 // Otimização: Componente menor para auto-slug para evitar re-render da página toda
-const SlugAutoGenerator = () => {
+const SlugAutoGenerator = (): null => {
     const { setValue, formState: { dirtyFields } } = useFormContext<EventFormValues>();
     const nameValue = useWatch({ name: 'name' });
 
@@ -198,7 +198,7 @@ export default function NewEvent() {
             department: values.department?.trim() || null,
             host_name: values.host_name?.trim() || null,
             party_reason: values.party_reason?.trim() || null,
-            theme_color: values.theme_color,
+            theme_color: values.theme_color as import('@/types/database').ThemeColor,
             qr_code_fg_color: values.qr_code_fg_color || '#000000',
             qr_code_bg_color: values.qr_code_bg_color || '#FFFFFF',
             qr_code_margin: values.qr_code_margin || false,

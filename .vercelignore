@@ -9,3 +9,8 @@ REMOVER-AMARELO.md
 SECURITY_CHECKLIST.md
 README.md
 supabase/
+.cakto-runtime/
+.cakto-protocol/
+.design-backup/
+BACKUP*/
+.kilo/

@@ -1,3 +1,4 @@
+import { listEventMedia, type SecureMedia } from '@/lib/eventAccess';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -63,18 +64,13 @@ export function EventCard({ event, mediaCount, copiedId, onCopyLink, onDownloadQ
         if (downloading || mediaCount === 0) return;
         setDownloading(true);
         try {
-            const { data } = await supabase
-                .from('media')
-                .select('id, file_path, media_type')
-                .eq('event_id', event.id);
-
-            if (!data || data.length === 0) return;
-
-            const items = data.map(m => ({
-                id: m.id,
-                url: supabase.storage.from('media-bucket').getPublicUrl(m.file_path).data.publicUrl,
-                type: m.media_type as 'photo' | 'video',
-            }));
+            const data: SecureMedia[] = [];
+            for (let offset = 0; ; offset += 100) {
+                const page = await listEventMedia(event.id, offset, 100);
+                data.push(...page);
+                if (page.length < 100) break;
+            }
+            const items = data.map(m => ({ id: m.id, url: m.url, type: m.media_type }));
 
             await bulkDownloadEvent(items, event.name, (current, total) => {
                 setDownloadProgress({ current, total });

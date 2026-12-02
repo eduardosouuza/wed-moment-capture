@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -12,6 +12,7 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const navigate = useNavigate();
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -27,6 +28,24 @@ export function Navbar() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
+  }, [mobileOpen]);
 
   // Active section detection via IntersectionObserver
   useEffect(() => {
@@ -135,7 +154,10 @@ export function Navbar() {
         <button
           onClick={() => setMobileOpen((v) => !v)}
           className="w-9 h-9 flex items-center justify-center rounded-xl bg-[#F8F9FA] border border-[#ede7e4] text-[#1c1c1e]"
-          aria-label="Menu"
+          ref={menuButtonRef}
+          aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={mobileOpen}
+          aria-controls="landing-mobile-menu"
         >
           {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
@@ -143,6 +165,8 @@ export function Navbar() {
 
       {/* Mobile dropdown */}
       <div
+        id="landing-mobile-menu"
+        hidden={!mobileOpen}
         className={`absolute top-full left-4 right-4 mt-2 lg:hidden
           bg-white border border-[#ede7e4] rounded-2xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.12)]
           overflow-hidden transition-all duration-300 ease-out origin-top

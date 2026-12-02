@@ -58,3 +58,10 @@ lerna-debug.log*
 Thumbs.db
 ehthumbs.db
 desktop.ini
+
+.vercel
+.cakto-runtime/
+.cakto-protocol/
+
+# Local SMTP configuration
+config/resend/supabase/config.toml

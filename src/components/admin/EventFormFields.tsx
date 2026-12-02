@@ -1,3 +1,4 @@
+import type { ThemeColor } from '@/lib/themes';
 import { UseFormReturn, useWatch } from "react-hook-form";
 import { EventFormValues } from "@/lib/validations/event";
 import {
@@ -425,7 +426,7 @@ export function AppearanceFields({ form }: { form: UseFormReturn<EventFormValues
             <FormItem className="p-6 rounded-3xl bg-[#F8F9FA] dark:bg-white/5 border border-[#ede7e4] dark:border-white/10">
               <FormLabel className="text-base font-bold mb-4 block text-[#1c1c1e] dark:text-white">Cor do Tema</FormLabel>
               <FormControl>
-                <ThemeSelector selected={field.value as any} onChange={field.onChange} />
+                <ThemeSelector selected={field.value as ThemeColor} onChange={field.onChange} />
               </FormControl>
               <FormMessage />
             </FormItem>

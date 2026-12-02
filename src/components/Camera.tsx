@@ -41,6 +41,8 @@ const Camera: React.FC<CameraProps> = ({
     countdown,
     showConfirmation,
     finalImageData,
+    isSaving,
+    saveError,
     setMode,
     toggleCamera,
     startCamera,
@@ -71,19 +73,20 @@ const Camera: React.FC<CameraProps> = ({
     }
   };
 
-  const isCaptureDisabled = !!error || status !== 'Câmera pronta!' || isCapturing || countdown > 0;
+  const isCaptureDisabled = !!error || status !== 'Câmera pronta!' || isCapturing || countdown > 0 || showConfirmation || isSaving;
 
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
       {/* Header */}
       <div className="flex justify-between items-center p-4 bg-black text-white shrink-0">
-        <Button onClick={onClose} variant="ghost" className="text-white hover:bg-white/20">
+        <Button onClick={onClose} disabled={isSaving} aria-label="Fechar câmera" variant="ghost" className="text-white hover:bg-white/20">
           <X className="w-6 h-6" />
         </Button>
 
         <div className="flex bg-white/20 rounded-full p-1">
           <button
             onClick={() => setMode('photo')}
+            disabled={isRecording || isCapturing || showConfirmation}
             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
               mode === 'photo' ? 'bg-white text-black' : 'text-white hover:bg-white/10'
             }`}
@@ -92,6 +95,7 @@ const Camera: React.FC<CameraProps> = ({
           </button>
           <button
             onClick={() => setMode('video')}
+            disabled={isRecording || isCapturing || showConfirmation}
             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
               mode === 'video' ? 'bg-white text-black' : 'text-white hover:bg-white/10'
             }`}
@@ -100,7 +104,7 @@ const Camera: React.FC<CameraProps> = ({
           </button>
         </div>
 
-        <Button onClick={toggleCamera} variant="ghost" className="text-white hover:bg-white/20">
+        <Button onClick={toggleCamera} disabled={isRecording || isCapturing || showConfirmation} aria-label="Trocar câmera" variant="ghost" className="text-white hover:bg-white/20">
           <RotateCcw className="w-6 h-6" />
         </Button>
       </div>
@@ -180,6 +184,7 @@ const Camera: React.FC<CameraProps> = ({
         <div className="flex items-center justify-center mb-4">
           <Button
             onClick={handleCaptureAction}
+            aria-label={mode === 'photo' ? 'Capturar sequência de fotos' : isRecording ? 'Parar gravação' : 'Gravar vídeo'}
             disabled={isCaptureDisabled}
             className={`w-16 h-16 md:w-20 md:h-20 rounded-full transition-all duration-200 shadow-lg disabled:opacity-50 ${
               mode === 'video' && isRecording
@@ -225,6 +230,8 @@ const Camera: React.FC<CameraProps> = ({
           finalImageData={finalImageData}
           onConfirm={confirmSave}
           onCancel={cancelSave}
+          pending={isSaving}
+          error={saveError}
         />
       )}
 

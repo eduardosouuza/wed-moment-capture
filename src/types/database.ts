@@ -8,7 +8,7 @@ export type MediaType = 'photo' | 'video';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 export type ModerationStatus = 'pending' | 'approved' | 'rejected';
 
-export interface Profile {
+export type Profile = {
     id: string;
     email: string;
     full_name: string | null;
@@ -19,7 +19,7 @@ export interface Profile {
     updated_at: string;
 }
 
-export interface Event {
+export type Event = {
     id: string;
     user_id: string;
 
@@ -77,7 +77,7 @@ export interface Event {
     ends_at: string | null;
 }
 
-export interface Media {
+export type Media = {
     id: string;
     event_id: string;
     file_path: string;
@@ -96,19 +96,19 @@ export interface Media {
     uploaded_at: string;
 }
 
-export interface Analytics {
+export type Analytics = {
     id: string;
     event_id: string;
     metric_type: string;
-    metadata: Record<string, any> | null;
-    device_info: Record<string, any> | null;
+    metadata: Record<string, unknown> | null;
+    device_info: Record<string, unknown> | null;
     created_at: string;
 }
 
 // Tipos para criação (sem campos auto-gerados, defaults são opcionais)
 export type CreateProfile = Omit<Profile, 'id' | 'created_at' | 'updated_at'>;
 export type CreateEvent = Partial<Omit<Event, 'id' | 'created_at' | 'updated_at'>> & { name: string; slug: string; user_id: string };
-export type CreateMedia = Partial<Omit<Media, 'id' | 'uploaded_at'>> & { event_id: string; file_path: string; media_type: MediaType };
+export type CreateMedia = Partial<Omit<Media, 'id' | 'uploaded_at'>> & { id?: string; event_id: string; file_path: string; media_type: MediaType };
 export type CreateAnalytics = Omit<Analytics, 'id' | 'created_at'>;
 
 // Tipos para update (todos os campos opcionais)
@@ -141,28 +141,37 @@ export interface PaymentRow {
 // Database types para Supabase
 export interface Database {
     public: {
+        Views: Record<string, never>;
+        Functions: {
+            my_paid_access: { Args: Record<string, never>; Returns: boolean };
+        };
         Tables: {
             profiles: {
+                Relationships: [];
                 Row: Profile;
                 Insert: CreateProfile;
                 Update: UpdateProfile;
             };
             events: {
+                Relationships: [];
                 Row: Event;
                 Insert: CreateEvent;
                 Update: UpdateEvent;
             };
             media: {
+                Relationships: [];
                 Row: Media;
                 Insert: CreateMedia;
                 Update: UpdateMedia;
             };
             analytics: {
+                Relationships: [];
                 Row: Analytics;
                 Insert: CreateAnalytics;
                 Update: Partial<Analytics>;
             };
             pending_payments: {
+                Relationships: [];
                 Row: Record<string, unknown>;
                 Insert: Record<string, unknown>;
                 Update: Record<string, unknown>;

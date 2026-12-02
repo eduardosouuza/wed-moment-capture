@@ -8,7 +8,7 @@ describe('cn (className utility)', () => {
   });
 
   it('handles conditional classNames', () => {
-    const result = cn('base', false && 'hidden', 'visible');
+    const result = cn('base', { hidden: false }, 'visible');
     expect(result).toBe('base visible');
   });
 

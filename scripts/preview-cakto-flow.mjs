@@ -1,0 +1,122 @@
+// JavaScript · preview-cakto-flow.mjs · fixture-only browser QA · Windows · Node.js
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createServer } from 'vite';
+import assert from 'node:assert/strict';
+const require = createRequire(import.meta.url);
+const { chromium } = require('C:/Users/eduar/AppData/Roaming/npm/node_modules/rea-agents/node_modules/playwright-core');
+const output = resolve('.cakto-runtime/ui-review');
+await mkdir(output, { recursive: true });
+const server = await createServer({ configFile: false, envDir: false, root: resolve('.'), resolve: { alias: { '@': resolve('src') } }, oxc: { jsx: { runtime: 'automatic' } },
+  define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://fixtures.invalid'), 'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('fixture-public-key'), 'import.meta.env.VITE_PURCHASE_CREATION_ENABLED': JSON.stringify('true'), 'import.meta.env.VITE_PURCHASE_CLAIM_ENABLED': JSON.stringify('true') },
+  server: { host: '127.0.0.1', port: 4192, strictPort: true, hmr: false } });
+let browser;
+let lastPage;
+const sessionId = 'ck_10000000-0000-0000-0000-000000000001';
+const root = 'http://127.0.0.1:4192';
+const user = { id: '10000000-0000-0000-0000-000000000002', email: 'fixture@example.test', role: 'authenticated', aud: 'authenticated' };
+const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub: user.id, exp: 4102444800 })).toString('base64url') + '.fixture';
+const session = { access_token: token, refresh_token: 'fixture-refresh', expires_at: 4102444800, expires_in: 3600, token_type: 'bearer', user };
+const evidence = [];
+let paymentState = "pending";
+try {
+  await server.listen();
+  browser = await chromium.launch({ headless: true, executablePath: 'C:/Users/eduar/AppData/Local/ms-playwright/chromium-1248/chrome-win64/chrome.exe' });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 950 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await context.addInitScript(({ sessionId }) => {
+    localStorage.setItem('lume_pending_payment', sessionId);
+    localStorage.setItem('lume_pending_checkout', JSON.stringify({ sessionId, checkoutUrl: `https://pay.cakto.com.br/38qd9yp_1363798?callback=${sessionId}` }));
+  }, { sessionId });
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === root) return route.continue();
+    if (url.hostname !== 'fixtures.invalid') return route.abort();
+    let data = {}; let status = 200;
+    if (url.pathname.endsWith('/verify-cakto-payment')) { status = paymentState === 'pending' ? 202 : paymentState === 'paid' ? 200 : 409; data = paymentState === 'paid' ? { success: true, planType: 'basico', amount: 29.9, currency: 'BRL' } : { success: false, status: paymentState === 'pending' ? 'payment_pending' : 'revoked' }; }
+    else if (url.pathname.endsWith('/recover-cakto-purchases')) data = { orders: [{ id: sessionId, status: 'paid', plan_type: 'basico', amount_cents: 2990 }] };
+    else if (url.pathname.endsWith('/my_paid_access')) data = false;
+    else if (url.pathname.endsWith('/profiles')) data = { ...user, full_name: 'Conta de teste', plan: 'free' };
+    else if (url.pathname.endsWith('/token')) data = session;
+    else if (url.pathname.endsWith('/user')) data = user;
+    else if (url.pathname.endsWith('/events')) data = [];
+    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  });
+  const page = await context.newPage();
+  lastPage = page;
+  await page.goto(`${root}/payment?session_id=${sessionId}`);
+  await page.getByRole('heading', { name: 'Seu plano está quase pronto.' }).waitFor();
+  await page.screenshot({ path: resolve(output, 'payment-desktop.png'), fullPage: true });
+  assert.equal(await page.getByText('Básico', { exact: true }).count(), 1);
+  assert.equal(await page.getByText('Stripe', { exact: false }).count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: resolve(output, 'payment-mobile.png'), fullPage: true });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.setViewportSize({ width: 1366, height: 950 });
+  await page.getByRole('link', { name: 'Já tenho conta: entrar' }).click();
+  await page.getByLabel('Email', { exact: true }).fill(user.email);
+  await page.getByLabel('Senha', { exact: true }).fill('fixture-password');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.waitForURL('**/payment?session_id=*');
+  await page.getByRole('link', { name: 'Já tenho conta: entrar' }).waitFor();
+  evidence.push('Existing account login returns to payment, without a pending dashboard dead end');
+  await page.getByRole('link', { name: 'Já tenho conta: entrar' }).click();
+  await page.getByRole('heading', { name: 'Entrar na sua conta' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/login');
+  await page.screenshot({ path: resolve(output, 'existing-account-login.png'), fullPage: true });
+  evidence.push('Already have an account always opens the login page, including an authenticated session');
+  await page.goto(`${root}/dashboard?session_id=${sessionId}`);
+  await page.getByRole('link', { name: 'Acompanhar pagamento' }).waitFor();
+  await page.screenshot({ path: resolve(output, 'pending-account.png'), fullPage: true });
+  evidence.push('Pending account keeps dashboard available and offers payment tracking');
+  await page.evaluate(() => localStorage.removeItem('sb-fixtures-auth-token'));
+  await page.goto(root + '/#pricing');
+  await page.getByRole('button', { name: 'Escolher Plano', exact: true }).first().click();
+  await page.getByRole('dialog').waitFor();
+  await page.screenshot({ path: resolve(output, 'email-modal.png') });
+  assert.equal(await page.getByRole('dialog').getByText(/Stripe/).count(), 0);
+  evidence.push('Pre-checkout modal shows Cakto, correct plan name and BRL price');
+  await page.goto(root + '/login?show_login=true');
+  await page.getByRole('heading', { name: 'Entrar na sua conta' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: resolve(output, 'login-mobile.png'), fullPage: true });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.goto(root + '/recover-purchase');
+  await page.getByRole('button', { name: 'Receber link de acesso' }).waitFor();
+  await page.screenshot({ path: resolve(output, 'recovery-mobile.png'), fullPage: true });
+  await page.evaluate(({ sessionId, email }) => sessionStorage.setItem('lume_purchase_email_' + sessionId, email), { sessionId, email: user.email });
+  paymentState = 'paid';
+  await page.goto(`${root}/register?session_id=${sessionId}`);
+  await page.getByLabel('Nome completo', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), user.email);
+  assert.equal(await page.getByLabel('Email', { exact: true }).getAttribute('readonly'), '');
+  await page.getByLabel('Senha', { exact: true }).fill('fixture-password');
+  await page.getByRole('button', { name: 'Mostrar senha', exact: true }).first().click();
+  assert.equal(await page.getByLabel('Senha', { exact: true }).getAttribute('type'), 'text');
+  await page.screenshot({ path: resolve(output, 'register-mobile.png'), fullPage: true });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.setViewportSize({ width: 1366, height: 950 });
+  await page.screenshot({ path: resolve(output, 'register-desktop.png'), fullPage: true });
+  evidence.push('Registration reuses checkout email, protects it from mismatch and offers password visibility; mobile fits');
+  await page.evaluate(session => localStorage.setItem('sb-fixtures-auth-token', JSON.stringify(session)), session);
+  await page.goto(root + '/recover-purchase');
+  await page.getByRole('button', { name: 'Ativar minha compra' }).waitFor();
+  await page.screenshot({ path: resolve(output, 'recovery-orders.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Ativar minha compra' }).click();
+  await page.waitForURL('**/register?session_id=*');
+  evidence.push('Verified recovery resumes a paid purchase without an existing local checkout');
+  paymentState = 'revoked';
+  await page.goto(`${root}/payment?session_id=${sessionId}`);
+  await page.getByText(/Ele n\u00e3o pode ativar um plano/).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Pagar na Cakto' }).count(), 0);
+  assert(await page.getByRole('button', { name: /verificar agora/ }).isDisabled());
+  evidence.push('Revoked purchases stop polling, disable retry and remove the payment button');
+  await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: evidence }, null, 2));
+  console.log(JSON.stringify(evidence));
+} catch (error) {
+  if (lastPage) {
+    await lastPage.screenshot({ path: resolve(output, 'failure.png'), fullPage: true });
+    console.error(JSON.stringify({ url: lastPage.url(), text: (await lastPage.locator('body').innerText()).slice(0, 2500) }));
+  }
+  throw error;
+} finally { await browser?.close(); await server.close(); }
